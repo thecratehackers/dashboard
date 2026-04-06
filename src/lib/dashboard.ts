@@ -175,23 +175,27 @@ export async function getDashboardData(): Promise<DashboardData> {
   ]);
 
   // Batch 7: Daily revenue sparkline (raw SQL)
-  const dailyRevRaw: { date: string; total: string }[] = await prisma.$queryRaw`
+  const dailyRevRaw = await prisma
+    .$queryRaw<{ date: string; total: string }[]>`
     SELECT DATE("occurredAt") as date, SUM(amount)::text as total
     FROM "Transaction"
     WHERE "occurredAt" >= ${d30}
     AND "transactionType" IN ('sale', 'rebill')
     GROUP BY DATE("occurredAt")
     ORDER BY date ASC
-  `.catch(() => []);
+  `
+    .catch((): { date: string; total: string }[] => []);
 
   // Daily new members sparkline
-  const dailyMembersRaw: { date: string; count: bigint }[] = await prisma.$queryRaw`
+  const dailyMembersRaw = await prisma
+    .$queryRaw<{ date: string; count: bigint }[]>`
     SELECT DATE("purchasedAt") as date, COUNT(*)::bigint as count
     FROM "Customer"
     WHERE "purchasedAt" >= ${d30}
     GROUP BY DATE("purchasedAt")
     ORDER BY date ASC
-  `.catch(() => []);
+  `
+    .catch((): { date: string; count: bigint }[] => []);
 
   // Batch 8: Social + YouTube + Metricool Live (external APIs)
   const metricoolLive = await getMetricoolLiveData().catch(() => ({

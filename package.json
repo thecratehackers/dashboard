@@ -2,14 +2,18 @@
   "name": "dashboard",
   "version": "0.1.0",
   "private": true,
+  "prisma": {
+    "seed": "npx tsx prisma/seed.ts"
+  },
   "scripts": {
     "dev": "next dev",
+    "postinstall": "prisma generate",
     "prebuild": "prisma generate",
     "build": "next build",
-    "postbuild": "prisma db push --accept-data-loss || true",
     "start": "next start",
     "lint": "eslint",
-    "db:push": "prisma db push --accept-data-loss"
+    "db:push": "prisma db push --accept-data-loss",
+    "db:seed": "prisma db seed"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
