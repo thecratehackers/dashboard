@@ -1,0 +1,283 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          String    @default("user")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Customer {
+  id                    String          @id @default(cuid())
+  email                 String          @unique
+  kartraLeadId          String?
+  name                  String?
+  company               String?
+  country               String?
+  state                 String?
+  city                  String?
+  planType              String?
+  pricePoint            Int?
+  amountPaid            Float?
+  purchasedAt           DateTime?       // First ever purchase date
+  lastPurchasedAt       DateTime?       // Most recent purchase date
+  purchaseCount         Int             @default(1) // Number of times purchased
+  passwordEmailSentAt   DateTime?
+  passwordEmailOpenedAt DateTime?
+  firstLoginAt          DateTime?
+  lastLoginAt           DateTime?
+  firstActivityAt       DateTime?
+  appDownloadedAt       DateTime?
+  appLastSeenAt         DateTime?
+  canceledAt            DateTime?
+  churnType             String?         // "voluntary", "involuntary" (failed payment), "refund", null = not churned
+  totalLogins           Int             @default(0)
+  cratesCreated         Int             @default(0)
+  tracksAdded           Int             @default(0)
+  desktopFetches        Int             @default(0)  // Total desktop app crate fetches
+  desktopRecentFetches  Int             @default(0)  // Last 7 days fetches
+  desktopLastUsedAt     DateTime?                    // Last desktop app usage
+  currentStage          String          @default("purchased")
+  stuckSinceDays        Int             @default(0)
+  bubbleUserId          String?
+  stripeCustomerId      String?
+  freshdeskId           String?
+  source                String?
+  campaign              String?
+  processor             String?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  errors                CustomerError[]
+  events                CustomerEvent[]
+  imports               ImportRecord[]
+  tickets               SupportTicket[]
+  transactions          Transaction[]
+
+  @@index([currentStage])
+  @@index([churnType])
+  @@index([purchasedAt])
+  @@index([lastPurchasedAt])
+  @@index([email])
+}
+
+model CustomerEvent {
+  id         String   @id @default(cuid())
+  customerId String
+  eventType  String
+  eventData  String?
+  source     String?
+  occurredAt DateTime
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([eventType])
+  @@index([occurredAt])
+}
+
+model SupportTicket {
+  id         String    @id @default(cuid())
+  customerId String
+  externalId String?
+  subject    String?
+  status     String?
+  priority   String?
+  category   String?
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  updatedAt  DateTime  @updatedAt
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, externalId])
+  @@index([customerId])
+  @@index([status])
+}
+
+model CustomerError {
+  id         String   @id @default(cuid())
+  customerId String
+  externalId String?
+  message    String?
+  level      String?
+  platform   String?
+  occurredAt DateTime
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([occurredAt])
+}
+
+model ImportRecord {
+  id         String   @id @default(cuid())
+  customerId String
+  source     String
+  rawData    String?
+  importedAt DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([source])
+}
+
+// ==========================================
+// TRANSACTIONS (Paul's recommendation: single source of truth)
+// ==========================================
+
+model Transaction {
+  id                     String    @id @default(cuid())
+  customerId             String?
+  email                  String
+  transactionType        String    // "sale", "rebill", "refund", "cancellation", "failed_payment"
+  product                String?   // "Crate Hackers" etc.
+  amount                 Float     @default(0)
+  basePrice              Float?
+  couponCode             String?
+  couponDiscount         Float?
+  revenue                Float?    // Net revenue after discounts/refunds
+  processor              String?   // "stripe", "paypal", etc.
+  processorTransactionId String?   // Unique from payment processor — prevents duplicates
+  subscriptionId         String?   // Kartra/Stripe subscription ID
+  pricePoint             Int?
+  paymentNumber          Int?      // Subscription payment number (1 = first, 2 = rebill, etc.)
+  isTrial                Boolean   @default(false)
+  isAutomaticCancellation Boolean  @default(false) // Failed payment → auto cancel (involuntary churn)
+  occurredAt             DateTime  // When the transaction happened
+  source                 String    @default("kartra") // "kartra", "kartra_csv", "kartra_webhook", "stripe", "manual"
+  rawData                String?   // JSON of original row for debugging
+  createdAt              DateTime  @default(now())
+  customer               Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@unique([processorTransactionId]) // Paul: prevent duplicate transactions
+  @@index([email])
+  @@index([customerId])
+  @@index([transactionType])
+  @@index([occurredAt])
+  @@index([product])
+  @@index([subscriptionId])
+}
+
+model SyncLog {
+  id               String    @id @default(cuid())
+  source           String
+  jobType          String    @default("sync")
+  status           String
+  message          String?
+  recordsProcessed Int       @default(0)
+  recordsCreated   Int       @default(0)
+  recordsUpdated   Int       @default(0)
+  recordsNotFound  Int       @default(0)
+  recordsRemaining Int       @default(0)
+  durationMs       Int?
+  errorDetails     String?
+  startedAt        DateTime  @default(now())
+  completedAt      DateTime?
+
+  @@index([source])
+  @@index([startedAt])
+}
+
+// ==========================================
+// GENERIC METRICS (Social Media, PDFs, etc.)
+// ==========================================
+
+model MetricSnapshot {
+  id            String    @id @default(cuid())
+  platform      String    // "instagram", "youtube", "facebook", "twitch", etc.
+  accountName   String    // "@aaronthecratehacker", "Crate Hackers", etc.
+  metricName    String    // "followers", "impressions", "interactions", etc.
+  metricValue   Float
+  periodStart   DateTime?
+  periodEnd     DateTime?
+  source        String    // "metricool", "manual", "api"
+  uploadBatchId String
+  metadata      String?   // JSON for extra data (country breakdowns, etc.)
+  capturedAt    DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  uploadBatch   MetricUploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  @@index([platform, metricName, capturedAt])
+  @@index([uploadBatchId])
+  @@index([platform])
+  @@index([capturedAt])
+}
+
+model MetricUploadBatch {
+  id           String           @id @default(cuid())
+  source       String           // "metricool", "manual", "csv", etc.
+  fileName     String?
+  periodStart  DateTime?
+  periodEnd    DateTime?
+  metricsCount Int              @default(0)
+  status       String           @default("pending")
+  errorMessage String?
+  createdAt    DateTime         @default(now())
+  snapshots    MetricSnapshot[]
+
+  @@index([source])
+  @@index([createdAt])
+}
+
+// ==========================================
+
+model CustomerSnapshot {
+  id              String    @id @default(cuid())
+  customerId      String
+  email           String
+  name            String?
+  currentStage    String?
+  totalLogins     Int       @default(0)
+  cratesCreated   Int       @default(0)
+  tracksAdded     Int       @default(0)
+  firstLoginAt    DateTime?
+  lastLoginAt     DateTime?
+  firstActivityAt DateTime?
+  bubbleUserId    String?
+  fullData        String
+  reason          String
+  syncLogId       String?
+  createdAt       DateTime  @default(now())
+
+  @@index([customerId])
+  @@index([createdAt])
+}

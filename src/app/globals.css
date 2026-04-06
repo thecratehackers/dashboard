@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0a0a0a;
+  --foreground: #e4e4e7;
+
+  /* CrateHackers Brand Colors */
+  --ch-orange: #d3771d;
+  --ch-red-orange: #c94e23;
+  --ch-brown: #874b23;
+  --ch-gold: #e09f24;
+  --ch-vivid: #ff5d00;
+
+  /* Dashboard Semantic Colors */
+  --dash-positive: #22c55e;
+  --dash-negative: #c94e23;
+  --dash-warning: #d3771d;
+  --dash-accent: #ff5d00;
+  --dash-highlight: #e09f24;
+  --dash-muted: #71717a;
+  --dash-label: #a1a1aa;
+
+  /* Surfaces */
+  --dash-surface: #111113;
+  --dash-surface-hover: #18181b;
+  --dash-border: #1e1e22;
+  --dash-border-accent: #2a2a2e;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-roboto);
+  --font-heading: var(--font-rubik);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-roboto), system-ui, sans-serif;
+}
+
+/* Rubik for headings */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-rubik), system-ui, sans-serif;
+}
+
+/* Widget label style - reusable */
+.widget-label {
+  font-family: var(--font-rubik), system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dash-label);
+}
+
+/* Big number style */
+.stat-number {
+  font-family: var(--font-roboto), system-ui, sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Scrollbar styling for dark theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--dash-border-accent);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--dash-muted);
+}
